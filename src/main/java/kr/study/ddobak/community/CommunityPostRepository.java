@@ -1,5 +1,6 @@
 package kr.study.ddobak.community;
 
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -9,6 +10,10 @@ import org.springframework.data.repository.query.Param;
 public interface CommunityPostRepository extends JpaRepository<CommunityPost, Long> {
 
     Optional<CommunityPost> findByNoteId(Long noteId);
+
+    /** 이 회원이 공개 중인 원본 노트 id들 (노트 목록의 "공개 중" 표시) */
+    @Query("select p.noteId from CommunityPost p where p.userId = :userId and p.noteId is not null")
+    List<Long> findPublishedNoteIds(@Param("userId") Long userId);
 
     /** 좋아요 수를 실제 좋아요 줄 수로 다시 센다 (두 번 눌러도 정확) */
     @Modifying(clearAutomatically = true, flushAutomatically = true)

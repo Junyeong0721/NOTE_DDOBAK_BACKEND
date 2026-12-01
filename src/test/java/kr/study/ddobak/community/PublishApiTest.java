@@ -132,6 +132,17 @@ class PublishApiTest {
     }
 
     @Test
+    void noteList_marksPublishedNotes() throws Exception {
+        long other = createNote(mvc, json, "안 공개", WRITTEN);
+        publish(mvc, json, noteId, "미적분", "수학", null, false).andExpect(status().isOk());
+        mvc.perform(get("/api/notes"))
+                .andExpect(jsonPath("$[?(@.id == " + noteId + ")].published").value(true))
+                .andExpect(jsonPath("$[?(@.id == " + other + ")].published").value(false));
+        mvc.perform(delete(path())).andExpect(status().isNoContent());
+        mvc.perform(get("/api/notes")).andExpect(jsonPath("$[?(@.id == " + noteId + ")].published").value(false));
+    }
+
+    @Test
     void unpublish_removesThePost() throws Exception {
         publish(mvc, json, noteId, "미적분", "수학", null, false).andExpect(status().isOk());
         mvc.perform(delete(path())).andExpect(status().isNoContent());

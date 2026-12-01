@@ -2,7 +2,10 @@ package kr.study.ddobak.note;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import kr.study.ddobak.community.CommunityPostRepository;
 import kr.study.ddobak.folder.FolderNotFoundException;
 import kr.study.ddobak.folder.FolderRepository;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +26,7 @@ public class NoteService {
 
     private final NoteRepository noteRepository;
     private final FolderRepository folderRepository;
+    private final CommunityPostRepository postRepository;
     private final JsonMapper jsonMapper;
 
     @Transactional
@@ -40,8 +44,9 @@ public class NoteService {
     }
 
     public List<NoteSummary> list(Long userId) {
+        Set<Long> published = new HashSet<>(postRepository.findPublishedNoteIds(userId));
         return noteRepository.findAllByUserId(userId, Sort.by(Sort.Direction.DESC, "updatedAt")).stream()
-                .map(NoteSummary::from)
+                .map(n -> NoteSummary.from(n, published.contains(n.getId())))
                 .toList();
     }
 
@@ -64,7 +69,7 @@ public class NoteService {
         validateFolder(userId, folderId);
         note.moveToFolder(folderId);
         noteRepository.flush();
-        return NoteSummary.from(note);
+        return NoteSummary.from(note, postRepository.findByNoteId(note.getId()).isPresent());
     }
 
     /** AI 요약 저장 (노트 수정 시각은 그대로). 저장한 시각을 돌려준다 */
