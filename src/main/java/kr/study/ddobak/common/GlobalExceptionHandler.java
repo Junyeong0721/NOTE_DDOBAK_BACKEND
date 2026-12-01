@@ -15,6 +15,7 @@ import kr.study.ddobak.practice.PracticeNotFoundException;
 import kr.study.ddobak.note.summary.SummaryFailedException;
 import kr.study.ddobak.note.summary.SummaryLimitExceededException;
 import kr.study.ddobak.community.AlreadyReportedException;
+import kr.study.ddobak.note.NotePublishedException;
 import kr.study.ddobak.community.ForbiddenException;
 import kr.study.ddobak.community.InvalidCommunityException;
 import kr.study.ddobak.community.PostNotFoundException;
@@ -108,6 +109,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ForbiddenException.class)
     public ResponseEntity<ErrorResponse> handleForbidden(ForbiddenException e) {
         return error(HttpStatus.FORBIDDEN, e.getMessage());
+    }
+
+    @ExceptionHandler(NotePublishedException.class)
+    public ResponseEntity<ErrorResponse> handleNotePublished(NotePublishedException e) {
+        return error(HttpStatus.CONFLICT, e.getMessage());
     }
 
     @ExceptionHandler(AlreadyReportedException.class)

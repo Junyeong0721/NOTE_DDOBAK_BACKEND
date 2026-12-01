@@ -160,10 +160,22 @@ class PublishApiTest {
     }
 
     @Test
-    void deletingTheNote_keepsThePost() throws Exception {
+    void publishedNote_cannotBeDeleted_untilUnpublished() throws Exception {
+        publish(mvc, json, noteId, "미적분", "수학", null, false).andExpect(status().isOk());
+        mvc.perform(delete("/api/notes/" + noteId)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("커뮤니티에 공개 중인 노트는 삭제할 수 없어요. 먼저 공개를 그만해 주세요."));
+        mvc.perform(get("/api/notes/" + noteId)).andExpect(status().isOk()); // 그대로 있음
+        mvc.perform(delete(path())).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/notes/" + noteId)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/notes/" + noteId)).andExpect(status().isNotFound());
+    }
+
+    /** 앱에서는 막지만, DB에서 노트가 지워져도 공개본은 남는다(ON DELETE SET NULL) */
+    @Test
+    void noteRowRemovedInDb_keepsThePost() throws Exception {
         long postId = ((Number) JsonPath.read(publish(mvc, json, noteId, "미적분", "수학", null, false)
                 .andReturn().getResponse().getContentAsString(), "$.postId")).longValue();
-        mvc.perform(delete("/api/notes/" + noteId)).andExpect(status().isNoContent());
+        jdbc.update("delete from note where id = ?", noteId);
         mvc.perform(get(path())).andExpect(status().isNotFound());
         CommunityPost post = postRepository.findById(postId).orElseThrow();
         assertThat(post.getNoteId()).isNull();

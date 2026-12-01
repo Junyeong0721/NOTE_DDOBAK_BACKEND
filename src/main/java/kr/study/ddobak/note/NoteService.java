@@ -84,7 +84,9 @@ public class NoteService {
 
     @Transactional
     public void delete(Long userId, Long id) {
-        noteRepository.delete(findNote(userId, id));
+        Note note = findNote(userId, id);
+        if (postRepository.findByNoteId(id).isPresent()) throw new NotePublishedException();
+        noteRepository.delete(note);
     }
 
     private Note findNote(Long userId, Long id) {
