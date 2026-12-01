@@ -29,20 +29,19 @@ final class CommunityTestSupport {
         return ((Number) JsonPath.read(res, "$.id")).longValue();
     }
 
-    static ResultActions publish(MockMvc mvc, JsonMapper json, long noteId, String title, String subject, String intro,
+    static ResultActions publish(MockMvc mvc, JsonMapper json, long noteId, String title, String intro,
                                  boolean refresh) throws Exception {
         Map<String, Object> body = new HashMap<>();
         body.put("title", title);
-        body.put("subject", subject);
         body.put("intro", intro);
         body.put("refreshContent", refresh);
         return mvc.perform(put("/api/notes/" + noteId + "/publish").contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(body)));
     }
 
-    static long publishNew(MockMvc mvc, JsonMapper json, String title, String subject) throws Exception {
+    static long publishNew(MockMvc mvc, JsonMapper json, String title) throws Exception {
         long noteId = createNote(mvc, json, title, WRITTEN);
-        String res = publish(mvc, json, noteId, title, subject, null, false)
+        String res = publish(mvc, json, noteId, title, null, false)
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         return ((Number) JsonPath.read(res, "$.postId")).longValue();
     }

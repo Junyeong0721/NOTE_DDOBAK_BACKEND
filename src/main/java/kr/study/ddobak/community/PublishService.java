@@ -29,14 +29,13 @@ public class PublishService {
     public PublishStatus publish(Long userId, Long noteId, PublishRequest req) {
         Note note = findNote(userId, noteId);
         String title = CommunityText.required(req.title(), 100, "제목을 입력해 주세요.", "제목은 100자까지 쓸 수 있어요.");
-        String subject = CommunityText.required(req.subject(), 30, "과목을 입력해 주세요.", "과목은 30자까지 쓸 수 있어요.");
         String intro = CommunityText.optional(req.intro(), 200, "한 줄 소개는 200자까지 쓸 수 있어요.");
         CommunityPost post = postRepository.findByNoteId(noteId).orElse(null);
         if (post == null) {
             requireWriting(note);
-            post = postRepository.save(CommunityPost.publish(note, title, subject, intro));
+            post = postRepository.save(CommunityPost.publish(note, title, intro));
         } else {
-            post.updateInfo(title, subject, intro);
+            post.updateInfo(title, intro);
             if (req.refreshContent()) {
                 requireWriting(note);
                 post.refreshContent(note);
@@ -73,7 +72,7 @@ public class PublishService {
     }
 
     private static PublishStatus toStatus(CommunityPost p, Note note) {
-        return new PublishStatus(true, p.getId(), p.getTitle(), p.getSubject(), p.getIntro(), p.getLikeCount(),
+        return new PublishStatus(true, p.getId(), p.getTitle(), p.getIntro(), p.getLikeCount(),
                 p.getCommentCount(), p.getCopyCount(), p.isHidden(), p.outdatedBy(note), p.getPublishedAt(), p.getUpdatedAt());
     }
 }

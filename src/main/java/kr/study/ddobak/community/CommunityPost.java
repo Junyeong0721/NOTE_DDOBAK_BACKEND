@@ -36,9 +36,6 @@ public class CommunityPost {
     @Column(nullable = false, length = 100)
     private String title;
 
-    @Column(nullable = false, length = 30)
-    private String subject;
-
     @Column(length = 200)
     private String intro;
 
@@ -76,12 +73,11 @@ public class CommunityPost {
     @Column(name = "content_at", nullable = false)
     private Instant contentAt;
 
-    static CommunityPost publish(Note note, String title, String subject, String intro) {
+    static CommunityPost publish(Note note, String title, String intro) {
         CommunityPost p = new CommunityPost();
         p.userId = note.getUserId();
         p.noteId = note.getId();
         p.title = title;
-        p.subject = subject;
         p.intro = intro;
         Instant now = now();
         p.publishedAt = now;
@@ -89,9 +85,8 @@ public class CommunityPost {
         return p;
     }
 
-    void updateInfo(String title, String subject, String intro) {
+    void updateInfo(String title, String intro) {
         this.title = title;
-        this.subject = subject;
         this.intro = intro;
         this.updatedAt = now();
     }

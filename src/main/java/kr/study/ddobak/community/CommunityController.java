@@ -9,7 +9,6 @@ import kr.study.ddobak.community.CommunityDtos.LikeResponse;
 import kr.study.ddobak.community.CommunityDtos.PostDetail;
 import kr.study.ddobak.community.CommunityDtos.PostPage;
 import kr.study.ddobak.community.CommunityDtos.ReportRequest;
-import kr.study.ddobak.community.CommunityDtos.SubjectCount;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -34,15 +33,9 @@ public class CommunityController {
     @GetMapping
     public PostPage list(@LoginUser Long me,
                          @RequestParam(defaultValue = "latest") String sort,
-                         @RequestParam(required = false) String subject,
                          @RequestParam(required = false) String q,
                          @RequestParam(defaultValue = "0") int page) {
-        return communityService.list(me, sort, subject, q, page);
-    }
-
-    @GetMapping("/subjects")
-    public List<SubjectCount> subjects(@LoginUser Long me) {
-        return communityService.subjects();
+        return communityService.list(me, sort, q, page);
     }
 
     @GetMapping("/{postId}")

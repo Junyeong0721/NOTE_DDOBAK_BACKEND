@@ -31,7 +31,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.json.JsonMapper;
 
-/** 두 계정(A가 공개, B가 둘러봄)으로 커뮤니티 API를 본다. 다른 테스트의 글과 섞이지 않게 과목에 고유 꼬리를 붙인다 */
+/** 두 계정(A가 공개, B가 둘러봄)으로 커뮤니티 API를 본다. 다른 테스트의 글과 섞이지 않게 제목에 고유 꼬리(tag)를 붙이고 그걸로 검색한다 */
 @SpringBootTest
 @AutoConfigureMockMvc
 class CommunityApiTest {
@@ -53,9 +53,6 @@ class CommunityApiTest {
         tag = UUID.randomUUID().toString().substring(0, 8);
     }
 
-    String subj(String name) {
-        return name + tag;
-    }
 
     /** 쿼리 값은 MockMvc가 인코딩한다 (k1, v1, k2, v2 ...) */
     ResultActions list(MockMvc who, String... kv) throws Exception {
@@ -69,16 +66,15 @@ class CommunityApiTest {
     }
 
     @Test
-    void list_latestAndPopular_bySubject() throws Exception {
-        long p1 = publishNew(a, json, "첫째", subj("수학"));
-        long p2 = publishNew(a, json, "둘째", subj("수학"));
-        long p3 = publishNew(a, json, "셋째", subj("수학"));
-        publishNew(a, json, "영어 노트", subj("영어"));
+    void list_latestAndPopular() throws Exception {
+        long p1 = publishNew(a, json, "첫째" + " " + tag);
+        long p2 = publishNew(a, json, "둘째" + " " + tag);
+        long p3 = publishNew(a, json, "셋째" + " " + tag);
         b.perform(put("/api/community/" + p1 + "/like")).andExpect(status().isOk());
         newUser().perform(put("/api/community/" + p1 + "/like")).andExpect(status().isOk());
         b.perform(put("/api/community/" + p2 + "/like")).andExpect(status().isOk());
 
-        list(b, "subject", subj("수학"))
+        list(b, "q", tag)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(3))
                 .andExpect(jsonPath("$.items[0].id").value(p3))
@@ -87,58 +83,54 @@ class CommunityApiTest {
                 .andExpect(jsonPath("$.items[0].author").value("테스트"))
                 .andExpect(jsonPath("$.items[0].mine").value(false))
                 .andExpect(jsonPath("$.hasMore").value(false));
-        list(b, "sort", "popular", "subject", subj("수학"))
+        list(b, "sort", "popular", "q", tag)
                 .andExpect(jsonPath("$.items[0].id").value(p1))
                 .andExpect(jsonPath("$.items[0].likeCount").value(2))
                 .andExpect(jsonPath("$.items[0].liked").value(true))
                 .andExpect(jsonPath("$.items[1].id").value(p2))
                 .andExpect(jsonPath("$.items[2].id").value(p3))
                 .andExpect(jsonPath("$.items[2].liked").value(false));
-        list(a, "subject", subj("수학")).andExpect(jsonPath("$.items[0].mine").value(true));
+        list(a, "q", tag).andExpect(jsonPath("$.items[0].mine").value(true));
 
-        String subjects = b.perform(get("/api/community/subjects")).andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        List<Map<String, Object>> rows = JsonPath.read(subjects, "$");
-        assertThat(rows.size()).isLessThanOrEqualTo(15);
     }
 
     @Test
     void list_pagesOf20() throws Exception {
-        for (int i = 0; i < 21; i++) publishNew(a, json, "노트 " + i, subj("페이지"));
-        list(b, "subject", subj("페이지")).andExpect(jsonPath("$.items.length()").value(20))
+        for (int i = 0; i < 21; i++) publishNew(a, json, "노트 " + i + " " + tag);
+        list(b, "q", tag).andExpect(jsonPath("$.items.length()").value(20))
                 .andExpect(jsonPath("$.hasMore").value(true))
-                .andExpect(jsonPath("$.items[0].title").value("노트 20"));
-        list(b, "page", "1", "subject", subj("페이지")).andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].title").value("노트 20 " + tag));
+        list(b, "page", "1", "q", tag).andExpect(jsonPath("$.items.length()").value(1))
                 .andExpect(jsonPath("$.hasMore").value(false))
-                .andExpect(jsonPath("$.items[0].title").value("노트 0"));
+                .andExpect(jsonPath("$.items[0].title").value("노트 0 " + tag));
         list(b, "page", "-1").andExpect(status().isBadRequest());
     }
 
     @Test
-    void search_titleSubjectIntroSummary_withLikeCharactersLiteral() throws Exception {
-        long withPercent = publishNew(a, json, "100% 정리 " + tag, subj("과학"));
-        publishNew(a, json, "1000 정리 " + tag, subj("과학"));
-        long underscore = publishNew(a, json, "a_b " + tag, subj("과학"));
-        publishNew(a, json, "axb " + tag, subj("과학"));
+    void search_titleIntroSummary_withLikeCharactersLiteral() throws Exception {
+        long withPercent = publishNew(a, json, "100% 정리 " + tag);
+        publishNew(a, json, "1000 정리 " + tag);
+        long underscore = publishNew(a, json, "a_b " + tag);
+        publishNew(a, json, "axb " + tag);
         long noteId = createNote(a, json, "소개로 찾기", WRITTEN);
-        publish(a, json, noteId, "소개로 찾기", subj("과학"), "Photosynthesis 광합성" + tag, false);
+        publish(a, json, noteId, "소개로 찾기", "Photosynthesis 광합성" + tag, false);
 
         list(b, "q", "0% 정리 " + tag).andExpect(jsonPath("$.items.length()").value(1))
                 .andExpect(jsonPath("$.items[0].id").value(withPercent));
         list(b, "q", "a_b " + tag).andExpect(jsonPath("$.items.length()").value(1))
                 .andExpect(jsonPath("$.items[0].id").value(underscore));
         list(b, "q", "photosynthesis 광합성" + tag).andExpect(jsonPath("$.items.length()").value(1)); // 대소문자 무시
-        list(b, "q", tag).andExpect(jsonPath("$.items.length()").value(5)); // 과목에도 tag가 있음
+        list(b, "q", tag).andExpect(jsonPath("$.items.length()").value(5)); // 소개에 tag가 있는 글 포함
         list(b, "q", "가".repeat(51)).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("검색어는 50자까지 쓸 수 있어요."));
-        list(b, "q", "   ", "subject", subj("과학")).andExpect(jsonPath("$.items.length()").value(5)); // 빈 검색어는 전체
+        list(b, "q", "   ").andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(20)); // 빈 검색어는 전체 (다른 테스트 글 포함 20개 이상)
         list(b, "q", "없는말" + tag).andExpect(jsonPath("$.items.length()").value(0));
     }
 
 
     @Test
     void detail_showsContentAuthorAndFlags() throws Exception {
-        long postId = publishNew(a, json, "미적분", subj("수학"));
+        long postId = publishNew(a, json, "미적분" + " " + tag);
         b.perform(get("/api/community/" + postId)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").value(WRITTEN))
                 .andExpect(jsonPath("$.author").value("테스트"))
@@ -154,7 +146,7 @@ class CommunityApiTest {
 
     @Test
     void like_isIdempotent_andNotOnMyOwn() throws Exception {
-        long postId = publishNew(a, json, "미적분", subj("수학"));
+        long postId = publishNew(a, json, "미적분" + " " + tag);
         String url = "/api/community/" + postId + "/like";
         b.perform(put(url)).andExpect(jsonPath("$.liked").value(true)).andExpect(jsonPath("$.likeCount").value(1));
         b.perform(put(url)).andExpect(jsonPath("$.liked").value(true)).andExpect(jsonPath("$.likeCount").value(1));
@@ -170,7 +162,7 @@ class CommunityApiTest {
     @Test
     void copy_makesMyOwnNote_thatDoesNotChangeLater() throws Exception {
         long noteId = createNote(a, json, "미적분", WRITTEN);
-        long postId = ((Number) JsonPath.read(publish(a, json, noteId, "미적분 정리", subj("수학"), null, false)
+        long postId = ((Number) JsonPath.read(publish(a, json, noteId, "미적분 정리", null, false)
                 .andReturn().getResponse().getContentAsString(), "$.postId")).longValue();
         jdbc.update("update community_post set summary = ? where id = ?", "요약 한 줄", postId);
 
@@ -186,7 +178,7 @@ class CommunityApiTest {
         Thread.sleep(5);
         a.perform(put("/api/notes/" + noteId).contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(Map.of("title", "미적분", "content", WRITTEN2)))).andExpect(status().isOk());
-        publish(a, json, noteId, "미적분 정리", subj("수학"), null, true).andExpect(status().isOk());
+        publish(a, json, noteId, "미적분 정리", null, true).andExpect(status().isOk());
         b.perform(get("/api/community/" + postId)).andExpect(jsonPath("$.content").value(WRITTEN2));
         b.perform(get("/api/notes/" + copied)).andExpect(jsonPath("$.content").value(WRITTEN)); // 가져온 노트는 그대로
         a.perform(get("/api/notes/" + copied)).andExpect(status().isNotFound()); // B의 노트
@@ -194,7 +186,7 @@ class CommunityApiTest {
 
     @Test
     void comments_writeListDelete_withPermissions() throws Exception {
-        long postId = publishNew(a, json, "미적분", subj("수학"));
+        long postId = publishNew(a, json, "미적분" + " " + tag);
         MockMvc c = newUser();
         String url = "/api/community/" + postId + "/comments";
         long bComment = commentId(b.perform(post(url).contentType(MediaType.APPLICATION_JSON)
@@ -222,7 +214,7 @@ class CommunityApiTest {
         b.perform(delete(url + "/" + bComment)).andExpect(status().isNotFound());
         b.perform(get("/api/community/" + postId)).andExpect(jsonPath("$.commentCount").value(0));
 
-        long other = publishNew(a, json, "다른 글", subj("수학"));
+        long other = publishNew(a, json, "다른 글" + " " + tag);
         long onOther = commentId(b.perform(post("/api/community/" + other + "/comments")
                 .contentType(MediaType.APPLICATION_JSON).content("{\"body\":\"다른 글 댓글\"}")));
         b.perform(delete(url + "/" + onOther)).andExpect(status().isNotFound()); // 다른 글 주소로는 못 지움
@@ -234,7 +226,7 @@ class CommunityApiTest {
 
     @Test
     void report_once_andThreeHide_forEveryoneButTheOwner() throws Exception {
-        long postId = publishNew(a, json, "숨겨질 글", subj("신고"));
+        long postId = publishNew(a, json, "숨겨질 글" + " " + tag);
         String url = "/api/community/" + postId + "/report";
         String body = "{\"reason\":\"spam\"}";
         b.perform(post(url).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isNoContent());
@@ -257,13 +249,11 @@ class CommunityApiTest {
         b.perform(get(base + "/comments")).andExpect(status().isNotFound());
         b.perform(put(base + "/like")).andExpect(status().isNotFound());
         b.perform(post(base + "/copy")).andExpect(status().isNotFound());
-        list(b, "subject", subj("신고")).andExpect(jsonPath("$.items.length()").value(0));
+        list(b, "q", tag).andExpect(jsonPath("$.items.length()").value(0));
         list(b, "q", "숨겨질 글").andExpect(jsonPath("$.items[?(@.id == " + postId + ")]").isEmpty());
-        String subjects = b.perform(get("/api/community/subjects")).andReturn().getResponse().getContentAsString();
-        assertThat(subjects).doesNotContain(subj("신고"));
 
         a.perform(get(base)).andExpect(status().isOk()).andExpect(jsonPath("$.hidden").value(true));
-        list(a, "subject", subj("신고")).andExpect(jsonPath("$.items[0].hidden").value(true));
+        list(a, "q", tag).andExpect(jsonPath("$.items[0].hidden").value(true));
         long noteId = postRepository.findById(postId).orElseThrow().getNoteId();
         a.perform(get("/api/notes/" + noteId + "/publish")).andExpect(jsonPath("$.hidden").value(true));
     }
@@ -271,7 +261,6 @@ class CommunityApiTest {
     @Test
     void loginIsRequired() throws Exception {
         baseMvc.perform(get("/api/community")).andExpect(status().isUnauthorized());
-        baseMvc.perform(get("/api/community/subjects")).andExpect(status().isUnauthorized());
         baseMvc.perform(put("/api/community/1/like")).andExpect(status().isUnauthorized());
     }
 }

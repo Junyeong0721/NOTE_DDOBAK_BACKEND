@@ -14,7 +14,6 @@ import kr.study.ddobak.community.CommunityDtos.LikeResponse;
 import kr.study.ddobak.community.CommunityDtos.PostCard;
 import kr.study.ddobak.community.CommunityDtos.PostDetail;
 import kr.study.ddobak.community.CommunityDtos.PostPage;
-import kr.study.ddobak.community.CommunityDtos.SubjectCount;
 import kr.study.ddobak.note.Note;
 import kr.study.ddobak.note.NoteRepository;
 import kr.study.ddobak.user.User;
@@ -30,7 +29,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class CommunityService {
 
     static final int PAGE_SIZE = 20;
-    static final int SUBJECT_LIMIT = 15;
     static final int MAX_QUERY = 50;
     static final long HIDE_AT_REPORTS = 3;
     static final Set<String> REPORT_REASONS = Set.of("inappropriate", "spam", "other");
@@ -45,25 +43,22 @@ public class CommunityService {
     private final UserRepository userRepository;
 
     /** 목록: 숨긴 글은 주인에게만. sort = latest | popular */
-    public PostPage list(Long me, String sort, String subject, String q, int page) {
+    public PostPage list(Long me, String sort, String q, int page) {
         if (page < 0) throw new InvalidCommunityException("페이지 번호가 올바르지 않아요.");
         StringBuilder jpql = new StringBuilder("select p from CommunityPost p where (p.hidden = false or p.userId = :me)");
-        String s = subject == null || subject.isBlank() ? null : subject.strip();
         String query = q == null ? null : q.strip();
         if (query != null && query.isEmpty()) query = null;
         if (query != null && query.length() > MAX_QUERY) {
             throw new InvalidCommunityException("검색어는 " + MAX_QUERY + "자까지 쓸 수 있어요.");
         }
-        if (s != null) jpql.append(" and p.subject = :subject");
         if (query != null) {
-            jpql.append(" and (lower(p.title) like :q escape '!' or lower(p.subject) like :q escape '!'"
+            jpql.append(" and (lower(p.title) like :q escape '!'"
                     + " or lower(coalesce(p.intro, '')) like :q escape '!' or lower(coalesce(p.summary, '')) like :q escape '!')");
         }
         jpql.append("popular".equals(sort)
                 ? " order by p.likeCount desc, p.publishedAt desc, p.id desc"
                 : " order by p.publishedAt desc, p.id desc");
         TypedQuery<CommunityPost> tq = em.createQuery(jpql.toString(), CommunityPost.class).setParameter("me", me);
-        if (s != null) tq.setParameter("subject", s);
         if (query != null) tq.setParameter("q", "%" + escapeLike(query.toLowerCase()) + "%");
         List<CommunityPost> rows = tq.setFirstResult(page * PAGE_SIZE).setMaxResults(PAGE_SIZE + 1).getResultList();
         boolean hasMore = rows.size() > PAGE_SIZE;
@@ -71,21 +66,13 @@ public class CommunityService {
         Map<Long, String> names = nicknames(posts.stream().map(CommunityPost::getUserId).toList());
         Set<Long> liked = posts.isEmpty() ? Set.of()
                 : new HashSet<>(likeRepository.findLikedPostIds(me, posts.stream().map(CommunityPost::getId).toList()));
-        List<PostCard> cards = posts.stream().map(p -> new PostCard(p.getId(), p.getTitle(), p.getSubject(), p.getIntro(),
+        List<PostCard> cards = posts.stream().map(p -> new PostCard(p.getId(), p.getTitle(), p.getIntro(),
                 firstLine(p.getSummary()), p.getThumbnail(), names.getOrDefault(p.getUserId(), DELETED_AUTHOR),
                 p.getLikeCount(), p.getCommentCount(), liked.contains(p.getId()), p.getUserId().equals(me), p.isHidden(),
                 p.getPublishedAt())).toList();
         return new PostPage(cards, hasMore);
     }
 
-    /** 공개 노트가 있는 과목, 많은 순 (숨긴 글 제외) */
-    public List<SubjectCount> subjects() {
-        return em.createQuery("""
-                        select new kr.study.ddobak.community.CommunityDtos$SubjectCount(p.subject, count(p))
-                        from CommunityPost p where p.hidden = false group by p.subject order by count(p) desc, p.subject""",
-                        SubjectCount.class)
-                .setMaxResults(SUBJECT_LIMIT).getResultList();
-    }
 
     public PostDetail get(Long me, Long postId) {
         CommunityPost p = visible(me, postId);
@@ -93,7 +80,7 @@ public class CommunityService {
         boolean liked = likeRepository.existsById(new PostUserId(postId, me));
         boolean reported = reportRepository.existsById(new PostUserId(postId, me));
         boolean mine = p.getUserId().equals(me);
-        return new PostDetail(p.getId(), p.getTitle(), p.getSubject(), p.getIntro(), p.getSummary(), p.getContent(), author,
+        return new PostDetail(p.getId(), p.getTitle(), p.getIntro(), p.getSummary(), p.getContent(), author,
                 p.getLikeCount(), p.getCommentCount(), p.getCopyCount(), liked, mine, p.isHidden(), reported,
                 mine ? p.getNoteId() : null, p.getPublishedAt(), p.getUpdatedAt());
     }
