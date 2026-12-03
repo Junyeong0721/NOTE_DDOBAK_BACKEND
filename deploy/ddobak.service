@@ -1,0 +1,18 @@
+[Unit]
+Description=ddobak (Spring Boot)
+After=network.target mysql.service
+Requires=mysql.service
+
+[Service]
+User=ddobak
+WorkingDirectory=/opt/ddobak
+# secret.yaml은 WorkingDirectory에서 읽는다 (application.yaml의 optional:file:./secret.yaml)
+ExecStart=/usr/bin/java -Xms256m -Xmx1g -jar /opt/ddobak/app.jar
+# https(Caddy) 뒤에서만 돌므로 로그인 쿠키에 Secure를 붙인다
+Environment=SERVER_SERVLET_SESSION_COOKIE_SECURE=true
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

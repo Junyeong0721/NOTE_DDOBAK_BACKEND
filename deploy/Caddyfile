@@ -1,0 +1,23 @@
+# 또박 웹서버: https 인증서는 Caddy가 자동으로 받는다 (Let's Encrypt)
+{$DDOBAK_DOMAIN} {
+	encode zstd gzip
+
+	# API는 Spring Boot(이 서버 안에서만 열린 8081)로
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8081
+	}
+
+	# 화면: 빌드한 파일, 없는 주소는 index.html (React 화면 이동)
+	handle {
+		root * /var/www/ddobak
+		try_files {path} /index.html
+		file_server
+	}
+
+	# 빌드 파일 이름에 내용 해시가 붙어 있어서 오래 캐시해도 된다
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	# 새 버전이 바로 보이게 index.html은 캐시하지 않는다
+	@html path / /index.html
+	header @html Cache-Control "no-cache"
+}
